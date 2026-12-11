@@ -1,0 +1,145 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex"><title>Gym 课表</title>
+<style>
+:root{--bg:#fdf9f2;--ink:#2b2620;--sub:#7a7060;--accent:#c2452d;--green:#3d6837;--line:#e8ddcc;--soft:#f3ecdd}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+a{color:var(--accent)}
+
+body{font-size:17px;padding-bottom:110px}
+header{padding:14px 12px 4px;text-align:center} h1{font-size:24px} h1 span{color:var(--accent)}
+.modes{display:flex;gap:6px;justify-content:center;margin:8px 0}
+.modes button,.sess button{border:2px solid var(--line);background:#fff;border-radius:20px;padding:7px 12px;font-size:15px;font-weight:bold;color:var(--ink)}
+.modes button.on,.sess button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sess{display:flex;gap:6px;overflow-x:auto;padding:4px 10px 8px;justify-content:center;flex-wrap:wrap}
+.sess button.next:not(.on){border-color:var(--accent);color:var(--accent)}
+.banner{margin:6px 10px;padding:10px 12px;border-radius:12px;background:#fde7d4;color:#7a3d1c;font-size:15px}
+.banner.g{background:#e4efe1;color:#2d5228}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;margin:10px;padding:12px;box-shadow:0 2px 6px rgba(0,0,0,.04)}
+.card h3{font-size:19px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h3 .sr{color:var(--accent);font-size:17px;white-space:nowrap}
+.meta{color:var(--sub);font-size:14px;margin-top:2px}
+.last{font-size:14px;margin-top:6px;color:var(--sub)}
+.tip{font-size:15px;margin-top:4px;font-weight:bold;color:var(--green)}
+.tip.hold{color:#a05427}
+details{margin-top:6px;font-size:14px;color:var(--sub)} details ol{padding-left:20px;margin-top:4px}
+summary{cursor:pointer;color:var(--accent)}
+.set{display:flex;align-items:center;gap:6px;margin-top:8px}
+.set .no{width:26px;font-weight:bold;color:var(--sub)}
+.set input{width:74px;font-size:19px;padding:7px 6px;border:2px solid var(--line);border-radius:10px;text-align:center;background:#fffdf8}
+.set span.u{font-size:13px;color:var(--sub)}
+.set button{margin-left:auto;width:52px;height:44px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:22px;color:#bbb}
+.set.done button{background:var(--green);border-color:var(--green);color:#fff}
+.set.done input{background:#eef5ec;border-color:#cfe0ca}
+.ss{display:inline-block;background:#fde7d4;color:#a05427;border-radius:10px;padding:1px 8px;font-size:13px;margin-top:4px}
+.warmc{display:flex;align-items:center;gap:10px}
+.warmc p{font-size:15px;flex:1}
+.big{display:block;margin:12px 10px;padding:14px;border-radius:26px;border:none;font-size:19px;font-weight:bold;width:calc(100% - 20px)}
+.b1{background:var(--green);color:#fff} .b2{background:#fff;color:var(--accent);border:2px solid var(--accent)!important}
+.b3{background:#fff;color:var(--sub);border:2px solid var(--line)!important;font-size:16px}
+#timer{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:#fff;padding:12px 16px;display:none;align-items:center;gap:12px;z-index:50}
+#timer .t{font-size:34px;font-weight:bold;font-variant-numeric:tabular-nums}
+#timer .l{flex:1;font-size:14px;opacity:.85}
+#timer button{background:#fff;color:var(--ink);border:none;border-radius:16px;padding:8px 14px;font-size:15px;font-weight:bold}
+#timer.end{background:var(--accent)}
+#hist{margin:10px}
+#hist .h{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px;font-size:14px}
+.vbtn{margin-top:8px;background:#2b2620;color:#fff;border-radius:12px;padding:10px;text-align:center;font-weight:bold;font-size:16px;cursor:pointer}
+.vbox{margin-top:8px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.vbox iframe{width:100%;height:100%;border:0;display:block}
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:20px;display:none;z-index:60;font-size:15px}
+</style></head><body>
+<header><h1>Gym <span>课表</span></h1></header>
+<div class="modes" id="modes"></div>
+<div class="sess" id="sess"></div>
+<div id="banners"></div>
+<div id="list"></div>
+<button class="big b1" onclick="finish()">✅ 练完了，存起来</button>
+<button class="big b2" onclick="copyOut()">📋 复制记录给 Claude</button>
+<button class="big b3" onclick="toggleHist()">🗂 看以前的记录</button>
+<div id="hist" style="display:none"></div>
+<div id="timer"><div class="t" id="tt">0:00</div><div class="l" id="tl">休息</div><button onclick="addT(30)">+30秒</button><button onclick="stopT()">跳过</button></div>
+<div id="toast"></div>
+<script>
+const P={"ex": {"bench": {"name": "卧推（杠铃）", "alt": "一个人练：在深蹲架里放好安全杆，或用 Smith 机／胸推机", "cues": ["肩胛骨往后夹、往下压，脚踩稳地", "杠慢慢落到胸口下缘，推起来时呼气", "腰不要拱很高，屁股贴凳"], "q": "bench press proper form", "up": 2.5, "start": "第一次从 40 kg 试起", "vid": "SCVCLChPQFY", "video": "https://www.youtube.com/watch?v=SCVCLChPQFY", "unit": "次"}, "csrow": {"name": "胸靠划船（机器）", "alt": "没有空位：坐姿拉索划船", "cues": ["胸口贴紧垫子，腰不用出力", "手肘往后拉到身体旁边，背部夹紧停 1 秒", "拉时呼气，慢慢放回"], "q": "chest supported row machine form", "up": 2.5, "vid": "0UBRfiO4zDs", "video": "https://www.youtube.com/watch?v=0UBRfiO4zDs", "unit": "次", "start": ""}, "dbsp": {"name": "坐姿哑铃推肩", "alt": "推肩机", "cues": ["椅背调直，背整个贴着椅背", "哑铃从耳朵旁推到头顶，推时呼气", "不要往后仰、不要拱腰"], "q": "seated dumbbell shoulder press form", "up": 2, "vid": "HzIiNhHhhtA", "video": "https://www.youtube.com/watch?v=HzIiNhHhhtA", "unit": "次", "start": ""}, "pulldown": {"name": "高位下拉", "alt": "辅助引体机", "cues": ["握比肩宽一点，胸口挺起来", "拉到下巴下面，手肘往下往后", "身体不要往后倒来借力"], "q": "lat pulldown proper form", "up": 2.5, "vid": "trZQjegcRx0", "video": "https://www.youtube.com/watch?v=trZQjegcRx0", "unit": "次", "start": ""}, "pushdown": {"name": "绳索下压（三头）", "alt": "哑铃过头臂屈伸", "cues": ["手肘夹在身体两边不动", "压到手臂伸直、绳子往两边拉开", "慢慢回来"], "q": "tricep rope pushdown form", "up": 2.5, "vid": "LXkCrxn3caQ", "video": "https://www.youtube.com/watch?v=LXkCrxn3caQ", "unit": "次", "start": ""}, "curl": {"name": "哑铃弯举（二头）", "alt": "拉索弯举", "cues": ["手肘贴身体不前后摆", "举起时呼气，顶端停一下", "慢慢放下到手臂伸直"], "q": "dumbbell curl proper form", "up": 1, "vid": "cBSD6mQIPQk", "video": "https://www.youtube.com/watch?v=cBSD6mQIPQk", "unit": "次", "start": ""}, "deadbug": {"name": "死虫式（核心）", "alt": "", "cues": ["躺下，下背压紧地板（这是重点）", "一手一脚慢慢伸出去，吐气", "下背离地就是伸太远，缩短一点"], "q": "dead bug exercise form", "up": 0, "unit": "次/边", "vid": "o4GKiEoYClI", "video": "https://www.youtube.com/watch?v=o4GKiEoYClI", "start": ""}, "legpress": {"name": "45° 腿推", "alt": "哈克深蹲机", "cues": ["屁股和下背贴紧靠垫", "往下到下背快离开垫子前就停（这是保护腰的关键）", "推起时呼气，膝盖不要锁死"], "q": "45 degree leg press proper form", "up": 5, "start": "第一次从只挂两片 10 kg 试起", "vid": "q4W4_VJbKW0", "video": "https://www.youtube.com/watch?v=q4W4_VJbKW0", "unit": "次"}, "legcurl": {"name": "腿弯举（坐姿或俯卧）", "alt": "", "cues": ["膝盖对准机器的转轴", "弯起时呼气，顶端停 1 秒", "慢慢放回"], "q": "seated leg curl form", "up": 2.5, "vid": "Orxowest56U", "video": "https://www.youtube.com/watch?v=Orxowest56U", "unit": "次", "start": ""}, "legext": {"name": "腿屈伸", "alt": "", "cues": ["背靠好，抓住两边把手", "踢直时呼气，顶端停 1 秒", "慢慢放下"], "q": "leg extension machine form", "up": 2.5, "vid": "4ZDm5EbiFI8", "video": "https://www.youtube.com/watch?v=4ZDm5EbiFI8", "unit": "次", "start": ""}, "hipthrust": {"name": "臀推（机器或杠铃）", "alt": "地上臀桥", "cues": ["下巴收、肋骨往下压", "顶到身体一直线就停，不要再拱腰", "用屁股出力，顶上去时呼气"], "q": "hip thrust proper form", "up": 5, "vid": "pUdIL5x0fWg", "video": "https://www.youtube.com/watch?v=pUdIL5x0fWg", "unit": "次", "start": ""}, "calf": {"name": "提踵（小腿）", "alt": "在腿推机上用脚尖推", "cues": ["脚跟慢慢放到最低，拉一下", "踮到最高停 1 秒", "不要弹"], "q": "seated calf raise form", "up": 5, "vid": "3ZRe_QpvRPg", "video": "https://www.youtube.com/watch?v=3ZRe_QpvRPg", "unit": "次", "start": ""}, "plank": {"name": "平板支撑", "alt": "跪着做", "cues": ["手肘在肩膀下面，身体一直线", "屁股夹紧、肚子收，不要塌腰", "正常呼吸，不憋气"], "q": "plank proper form", "up": 0, "unit": "秒", "vid": "mwlp75MS6Rg", "video": "https://www.youtube.com/watch?v=mwlp75MS6Rg", "start": ""}, "incdb": {"name": "上斜哑铃卧推", "alt": "上斜胸推机", "cues": ["凳子调 30 度左右", "哑铃落到胸口上方两侧，推时呼气", "肩胛夹紧，不耸肩"], "q": "incline dumbbell press form", "up": 2, "vid": "5CECBjd7HLQ", "video": "https://www.youtube.com/watch?v=5CECBjd7HLQ", "unit": "次", "start": ""}, "assistpu": {"name": "辅助引体（或对握下拉）", "alt": "高位下拉（对握）", "cues": ["配重越多越轻松，慢慢减配重", "拉到下巴过把，手肘往下", "慢慢放下到手臂伸直"], "q": "assisted pull up machine form", "up": -5, "vid": "wFj808u2HWU", "video": "https://www.youtube.com/watch?v=wFj808u2HWU", "unit": "次", "start": ""}, "cablerow": {"name": "坐姿拉索划船", "alt": "胸靠划船机", "cues": ["坐直挺胸，腰不前后摇", "拉到肚子，背夹紧，拉时呼气", "放回时手伸直但腰不弯"], "q": "seated cable row proper form", "up": 2.5, "vid": "lJoozxC0Rns", "video": "https://www.youtube.com/watch?v=lJoozxC0Rns", "unit": "次", "start": ""}, "pecdeck": {"name": "蝴蝶机夹胸", "alt": "拉索夹胸", "cues": ["手肘微弯，像抱大树", "夹到中间停 1 秒，呼气", "慢慢打开，胸口有拉开的感觉"], "q": "pec deck machine form", "up": 2.5, "vid": "O-OBCfyh9Fw", "video": "https://www.youtube.com/watch?v=O-OBCfyh9Fw", "unit": "次", "start": ""}, "lateral": {"name": "侧平举", "alt": "拉索侧平举", "cues": ["用轻的，举到肩膀高度就好", "手肘带动，不甩身体", "慢慢放下"], "q": "dumbbell lateral raise form", "up": 1, "vid": "XPPfnSEATJA", "video": "https://www.youtube.com/watch?v=XPPfnSEATJA", "unit": "次", "start": ""}, "facepull": {"name": "面拉（绳索）", "alt": "反向蝴蝶机", "cues": ["滑轮调到脸的高度", "拉向额头，两手往两边分开", "肩膀往后转、往下压"], "q": "face pull proper form", "up": 2.5, "vid": "0Po47vvj9g4", "video": "https://www.youtube.com/watch?v=0Po47vvj9g4", "unit": "次", "start": ""}, "ohext": {"name": "绳索过头臂屈伸（三头）", "alt": "哑铃过头臂屈伸", "cues": ["背对机器，绳子在头后面", "手肘指向前面不动，往前伸直", "伸直时呼气"], "q": "overhead cable tricep extension form", "up": 2.5, "vid": "1u18yJELsh0", "video": "https://www.youtube.com/watch?v=1u18yJELsh0", "unit": "次", "start": ""}, "birddog": {"name": "鸟狗式（核心）", "alt": "", "cues": ["四脚跪地，背平", "对侧手脚伸直，停 2 秒", "腰不扭不塌，正常呼吸"], "q": "bird dog exercise form", "up": 0, "unit": "次/边", "vid": "k2azbhhuKuM", "video": "https://www.youtube.com/watch?v=k2azbhhuKuM", "start": ""}, "squat": {"name": "史密斯深蹲（没有就做高脚杯深蹲）", "alt": "高脚杯深蹲：胸前抱一个哑铃，蹲坐到凳子再起来", "cues": ["脚稍微往前站，与肩同宽", "蹲到大腿平行或碰到凳子，背一直挺直", "站起来时呼气，膝盖跟脚尖同方向"], "q": "smith machine squat form", "up": 5, "vid": "-eO_VydErV0", "video": "https://www.youtube.com/watch?v=-eO_VydErV0", "unit": "次", "start": ""}, "rdl": {"name": "哑铃罗马尼亚硬拉", "alt": "腰不舒服就换成腿弯举", "cues": ["膝盖微弯，屁股往后推，背保持平", "哑铃贴着大腿滑到膝盖下面就好", "大腿后面拉紧就站起来，站起时呼气"], "q": "dumbbell romanian deadlift form", "up": 2, "start": "前 3 星期用轻的（每手 10–14 kg）学动作", "vid": "aa57T45iFSE", "video": "https://www.youtube.com/watch?v=aa57T45iFSE", "unit": "次"}, "abduct": {"name": "髋外展机", "alt": "弹力带侧走", "cues": ["坐好，背贴椅背", "膝盖往外推，停 1 秒", "慢慢回来"], "q": "hip abduction machine form", "up": 5, "vid": "G_8LItOiZ0Q", "video": "https://www.youtube.com/watch?v=G_8LItOiZ0Q", "unit": "次", "start": ""}, "pallof": {"name": "拉索抗旋转（Pallof）", "alt": "", "cues": ["侧对拉索站，双手握把放胸前", "把手往前推直，身体不被拉歪", "停 2 秒再收回，正常呼吸"], "q": "pallof press form", "up": 2.5, "unit": "次/边", "vid": "4G2Kj8Mc2WU", "video": "https://www.youtube.com/watch?v=4G2Kj8Mc2WU", "start": ""}, "lpfeet": {"name": "腿推（脚放高一点）", "alt": "哈克深蹲机", "cues": ["脚放在踏板上半部", "屁股和下背贴紧靠垫，下背快离垫就停", "推时呼气"], "q": "leg press high foot placement", "up": 5, "vid": "UT1U-iGl2Uc", "video": "https://www.youtube.com/watch?v=UT1U-iGl2Uc", "unit": "次", "start": ""}}, "sessions": {"UA": {"name": "上肢 A", "tag": "推为主", "items": [["bench", 3, 6, 8, 150, 0], ["csrow", 3, 8, 10, 120, 0], ["dbsp", 3, 8, 12, 90, 0], ["pulldown", 3, 10, 12, 90, 0], ["pushdown", 2, 12, 15, 0, 1], ["curl", 2, 10, 12, 60, 0], ["deadbug", 3, 8, 8, 45, 0]]}, "LA": {"name": "下肢 A", "tag": "腿推为主", "items": [["legpress", 4, 10, 12, 120, 0], ["legcurl", 3, 10, 12, 90, 0], ["legext", 3, 12, 15, 60, 0], ["hipthrust", 3, 10, 12, 90, 0], ["calf", 3, 12, 15, 60, 0], ["plank", 3, 20, 40, 45, 0]]}, "UB": {"name": "上肢 B", "tag": "拉为主", "items": [["incdb", 3, 8, 12, 120, 0], ["assistpu", 3, 8, 10, 120, 0], ["cablerow", 3, 10, 12, 90, 0], ["pecdeck", 2, 12, 15, 60, 0], ["lateral", 3, 12, 15, 60, 0], ["facepull", 2, 15, 15, 0, 1], ["ohext", 2, 12, 12, 60, 0], ["birddog", 3, 6, 6, 45, 0]]}, "LB": {"name": "下肢 B", "tag": "深蹲为主", "items": [["squat", 3, 8, 10, 150, 0], ["rdl", 3, 10, 10, 120, 0], ["lpfeet", 3, 12, 15, 90, 0], ["legcurl", 3, 12, 15, 60, 0], ["abduct", 2, 15, 15, 60, 0], ["pallof", 3, 10, 10, 45, 0]]}, "FA": {"name": "全身 A", "tag": "开学用", "items": [["legpress", 3, 10, 12, 120, 0], ["bench", 3, 6, 8, 150, 0], ["csrow", 3, 8, 10, 120, 0], ["dbsp", 2, 10, 12, 90, 0], ["legcurl", 2, 10, 12, 60, 0], ["deadbug", 2, 8, 8, 45, 0]]}, "FB": {"name": "全身 B", "tag": "开学用", "items": [["squat", 3, 8, 10, 150, 0], ["incdb", 3, 8, 12, 120, 0], ["pulldown", 3, 10, 12, 90, 0], ["rdl", 3, 10, 10, 120, 0], ["lateral", 2, 12, 15, 60, 0], ["plank", 2, 30, 30, 45, 0]]}}, "modes": {"holiday": {"name": "假期版 · 一星期 4 次", "order": ["UA", "LA", "UB", "LB"], "week": "一 上肢A ｜ 二 下肢A ｜ 三 休息 ｜ 四 上肢B ｜ 五 下肢B ｜ 六、日 休息（错过一天就往后挪，星期天只开早上）"}, "school": {"name": "开学版 · 一星期 3 次", "order": ["FA", "FB"], "week": "一、三、五 去（A、B 轮流：这星期 A B A，下星期 B A B）；下午 5 点左右去，约 60 分钟"}}, "warmup": "跑步机斜坡快走 6–8 分钟（坡度 8–10、速度 4.5–5 km/h；最多 10 分钟）＋ 第一个动作先做 2 组轻的热身（轻重量 10 下、中等 5 下）", "rules": [["每组留 2 下", "每一组做到「还能再做 2 下」就停（第 1–2 星期留 3 下）。不做到力竭、不测最大重量。"], ["用力时呼气", "推、拉、站起来的时候呼气，放下的时候吸气。不要憋气。"], ["双进步法", "每个动作有次数范围（例如 8–12）。每组都做到最高次数、动作标准 → 下次加重（上肢约 +2.5 kg，下肢约 +5 kg）。加重后次数会掉回下限，再慢慢爬回去。"], ["卡住就退一步", "同一个重量连续 3 次都做不到最低次数 → 减 10%，重新爬。"], ["第 1 星期＝找重量", "每个动作只做 2 组，找「还剩 3 下」的重量，记下来。第 2 星期起照表做。"], ["每 6 星期轻松一星期", "第 6、12、18… 星期：重量不变，组数减半，让身体恢复。"], ["停下来的信号", "头痛、头晕、胸口闷痛、眼前发黑 → 马上停、坐下休息；不好转就看医生，严重打 999。"]]};
+const L={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+let mode=L.get('gym_mode','holiday');
+let hist=L.get('gym_hist',[]);
+let draft=L.get('gym_draft',null);
+const today=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+function nextSid(){const o=P.modes[mode].order;const last=[...hist].reverse().find(h=>o.includes(h.s));if(!last)return o[0];return o[(o.indexOf(last.s)+1)%o.length]}
+let cur=(draft&&draft.s)||nextSid();
+function lastOf(id){for(let i=hist.length-1;i>=0;i--){const x=hist[i].ex[id];if(x&&x.length)return {d:hist[i].d,sets:x}}return null}
+function weekNo(){if(!hist.length)return 1;const f=new Date(hist[0].d),n=new Date(today());return Math.floor((n-f)/864e5/7)+1}
+function advice(id,lo,hi){const e=P.ex[id],l=lastOf(id);
+ if(!l)return {t:e.up===0?'第一次做：先做 2 组，动作做标准就好':'第一次做：先做 2 组，找「还剩 3 下」的重量'+(e.start?'。'+e.start:''),kg:'',hold:1};
+ const kg=l.sets[0][0]===''?'':+l.sets[0][0],allTop=l.sets.every(s=>s[1]>=hi),anyLow=l.sets.some(s=>s[1]<lo);
+ if(allTop&&kg!==''&&e.up!==0){ if(e.up>0)return {t:`👆 上次全部做到 ${hi}，今天加重 +${e.up} kg`,kg:+(kg+e.up).toFixed(1)};
+   if(e.up<0)return {t:`👆 上次全部做到 ${hi}，辅助配重减 ${-e.up} kg`,kg:+(kg+e.up).toFixed(1)};
+   } if(allTop){return {t:`👆 上次全部做到，今天多做 2 ${e.unit.replace('/边','')}或做慢一点`,kg:kg}; }
+ if(anyLow)return {t:'上次有一组没到最低次数：重量不变，先把次数做稳',kg:kg,hold:1};
+ return {t:'照上次的重量，争取每组多 1 下',kg:kg};}
+function initDraft(){draft={s:cur,d:today(),warm:false,ex:{}};
+ P.sessions[cur].items.forEach(it=>{const [id,sets,lo,hi]=it;const a=advice(id,lo,hi);const n=(a.t.startsWith('第一次')?2:sets)*(isDeload()?0.5:1);
+  draft.ex[id]=Array.from({length:Math.max(1,Math.ceil(n))},()=>[a.kg===''?'':a.kg,'',0]);});save();}
+function isDeload(){const w=weekNo();return w>1&&w%6===0}
+function save(){L.set('gym_draft',draft)}
+function render(){
+ document.getElementById('modes').innerHTML=Object.entries(P.modes).map(([k,m])=>`<button class="${k===mode?'on':''}" onclick="setMode('${k}')">${m.name.split(' · ')[0]}</button>`).join('');
+ const nx=nextSid();
+ document.getElementById('sess').innerHTML=P.modes[mode].order.map(s=>`<button class="${s===cur?'on':''} ${s===nx?'next':''}" onclick="pick('${s}')">${P.sessions[s].name}${s===nx?' ◀今天':''}</button>`).join('');
+ let b='';const w=weekNo();
+ b+=`<div class="banner g">第 ${w} 星期 · 每组留 2 下力气 · 用力时呼气、不憋气</div>`;
+ if(isDeload())b+=`<div class="banner">🛌 这星期是轻松周：重量不变，组数已经减半</div>`;
+ if(w<=2)b+=`<div class="banner">前 2 星期：每组留 3 下，先把动作和重量找回来</div>`;
+ document.getElementById('banners').innerHTML=b;
+ const S=P.sessions[cur];let h=`<div class="card warmc"><p>🔥 <b>热身</b>：${P.warmup}</p><div class="set ${draft.warm?'done':''}" style="margin:0"><button onclick="warm()">✓</button></div></div>`;
+ S.items.forEach((it,i)=>{const [id,sets,lo,hi,rest,ss]=it;const e=P.ex[id];const a=advice(id,lo,hi);const l=lastOf(id);
+  h+=`<div class="card"><h3><span>${e.name}</span><span class="sr">${sets} × ${lo===hi?lo:lo+'–'+hi} ${e.unit}</span></h3>
+  <div class="meta">休息 ${rest?rest+' 秒':'不休息，接着做下一个'}${e.alt?' · 换：'+e.alt:''}</div>
+  ${ss?'<span class="ss">超级组：和下一个连着做，两个做完才休息</span>':''}
+  ${l?`<div class="last">上次（${l.d.slice(5)}）：${l.sets.map(s=>(s[0]!==''?s[0]+'kg×':'')+s[1]).join('，')}</div>`:''}
+  <div class="tip ${a.hold?'hold':''}">${a.t}</div>
+  ${e.vid?`<div class="vbtn" onclick="playV(this,'${e.vid}')">▶ 看示范视频</div>`:''}
+  <details><summary>怎么做（3 个要点）</summary><ol>${e.cues.map(c=>'<li>'+c+'</li>').join('')}</ol></details>`;
+  (draft.ex[id]||[]).forEach((s,j)=>{h+=`<div class="set ${s[2]?'done':''}"><span class="no">${j+1}</span>
+   <input inputmode="decimal" placeholder="kg" value="${s[0]}" onchange="setv('${id}',${j},0,this.value)" style="${e.up===0?'display:none':''}"><span class="u" style="${e.up===0?'display:none':''}">${e.up<0?'配重':'kg'}</span>
+   <input inputmode="numeric" placeholder="${e.unit.startsWith('秒')?'秒':'次'}" value="${s[1]}" onchange="setv('${id}',${j},1,this.value)"><span class="u">${e.unit.startsWith('秒')?'秒':'次'}</span>
+   <button onclick="tick(event,'${id}',${j},${rest},${ss})">✓</button></div>`});
+  h+=`<div style="text-align:right;margin-top:6px"><button style="border:none;background:none;color:var(--sub);font-size:14px" onclick="addSet('${id}')">＋ 加一组</button></div></div>`;});
+ document.getElementById('list').innerHTML=h;}
+function setMode(k){mode=k;L.set('gym_mode',k);if(!P.modes[k].order.includes(cur)){cur=nextSid();if(!anyDone())initDraft()}render()}
+function anyDone(){return draft&&(draft.warm||Object.values(draft.ex).some(a=>a.some(s=>s[2])))}
+function pick(s){if(s===cur)return;if(anyDone()&&!confirm('换课表会清掉这次还没存的打勾，确定？'))return;cur=s;initDraft();render()}
+function setv(id,j,k,v){draft.ex[id][j][k]=v===''?'':+v;save()}
+function addSet(id){const a=draft.ex[id];a.push([a.length?a[a.length-1][0]:'','',0]);save();render()}
+function warm(){draft.warm=!draft.warm;save();render()}
+function tick(ev,id,j,rest,ss){const s=draft.ex[id][j];
+ const row=ev.target.closest('.set');const ins=row.querySelectorAll('input');s[0]=ins[0].value===''?'':+ins[0].value;s[1]=ins[1].value===''?'':+ins[1].value;
+ if(!s[2]&&s[1]===''){toast('先填做了几下');return}
+ s[2]=s[2]?0:1;save();render();if(s[2]){if(ss)toast('超级组：马上做下一个动作');else if(rest)startT(rest)}}
+let T=null,left=0;
+function startT(sec){left=sec;const el=document.getElementById('timer');el.classList.remove('end');el.style.display='flex';draw();clearInterval(T);
+ T=setInterval(()=>{left--;draw();if(left<=0){clearInterval(T);el.classList.add('end');document.getElementById('tl').textContent='休息完了，做下一组！';beep();if(navigator.vibrate)navigator.vibrate([300,150,300]);setTimeout(()=>{if(left<=0)el.style.display='none'},6000)}},1000)}
+function draw(){const m=Math.floor(Math.max(left,0)/60),s=Math.max(left,0)%60;document.getElementById('tt').textContent=m+':'+String(s).padStart(2,'0');if(left>0)document.getElementById('tl').textContent='休息中…'}
+function addT(n){left+=n;draw()}
+function stopT(){clearInterval(T);left=0;document.getElementById('timer').style.display='none'}
+function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;o.connect(g);g.connect(c.destination);g.gain.value=.3;o.start(c.currentTime+t);o.stop(c.currentTime+t+.2)})}catch(e){}}
+function finish(){const ex={};let n=0;for(const [id,a] of Object.entries(draft.ex)){const d=a.filter(s=>s[2]).map(s=>[s[0],s[1]]);if(d.length){ex[id]=d;n+=d.length}}
+ if(!n){toast('还没有打勾的组');return}
+ if(!confirm(`存起来：${P.sessions[cur].name}，一共 ${n} 组？`))return;
+ hist.push({d:today(),s:cur,warm:draft.warm,ex});L.set('gym_hist',hist);cur=nextSid();initDraft();render();window.scrollTo(0,0);toast('存好了！下次会显示今天的数字');}
+function line(h){return `${h.d} ${P.sessions[h.s].name}${h.warm?'（有热身）':''}：`+Object.entries(h.ex).map(([id,a])=>P.ex[id].name.replace(/（.*?）/g,'')+' '+a.map(s=>(s[0]!==''?s[0]+'kg×':'')+s[1]).join(',')).join('；')}
+function copyOut(){if(!hist.length){toast('还没有存过的记录');return}
+ const t='Gym 记录（最近 '+Math.min(hist.length,30)+' 次）\n'+hist.slice(-30).map(line).join('\n');
+ const done=()=>toast('复制好了，贴给 Claude');
+ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,()=>fb(t));else fb(t);
+ function fb(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}}
+function toggleHist(){const el=document.getElementById('hist');if(el.style.display==='none'){el.innerHTML=hist.length?[...hist].reverse().map((h,i)=>`<div class="h">${line(h)} <a href="#" onclick="delH(${hist.length-1-i});return false" style="color:var(--sub);font-size:12px">删除</a></div>`).join(''):'<div class="h">还没有记录</div>';el.style.display='block'}else el.style.display='none'}
+function delH(i){if(!confirm('删除这一次的记录？'))return;hist.splice(i,1);L.set('gym_hist',hist);document.getElementById('hist').style.display='none';toggleHist();render()}
+function playV(el,id){const b=document.createElement('div');b.className='vbox';b.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&playsinline=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;el.replaceWith(b)}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)}
+if(!draft||draft.s!==cur||!P.sessions[cur])initDraft();
+render();
+</script></body></html>
