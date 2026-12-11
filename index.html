@@ -47,7 +47,7 @@ summary{cursor:pointer;color:var(--accent)}
 #hist .h{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px;font-size:14px}
 .vbtn{margin-top:8px;background:#2b2620;color:#fff;border-radius:12px;padding:10px;text-align:center;font-weight:bold;font-size:16px;cursor:pointer}
 .vbox{margin-top:8px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:16/9}
-.vbox iframe{width:100%;height:100%;border:0;display:block}
+.vbox video{width:100%;height:100%;display:block;background:#000}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:20px;display:none;z-index:60;font-size:15px}
 </style></head><body>
 <header><h1>Gym <span>课表</span></h1></header>
@@ -101,7 +101,7 @@ function render(){
   ${ss?'<span class="ss">超级组：和下一个连着做，两个做完才休息</span>':''}
   ${l?`<div class="last">上次（${l.d.slice(5)}）：${l.sets.map(s=>(s[0]!==''?s[0]+'kg×':'')+s[1]).join('，')}</div>`:''}
   <div class="tip ${a.hold?'hold':''}">${a.t}</div>
-  ${e.vid?`<div class="vbtn" onclick="playV(this,'${e.vid}')">▶ 看示范视频</div>`:''}
+  ${e.vid?`<div class="vbtn" onclick="playV(this,'${id}')">▶ 看示范视频</div>`:''}
   <details><summary>怎么做（3 个要点）</summary><ol>${e.cues.map(c=>'<li>'+c+'</li>').join('')}</ol></details>`;
   (draft.ex[id]||[]).forEach((s,j)=>{h+=`<div class="set ${s[2]?'done':''}"><span class="no">${j+1}</span>
    <input inputmode="decimal" placeholder="kg" value="${s[0]}" onchange="setv('${id}',${j},0,this.value)" style="${e.up===0?'display:none':''}"><span class="u" style="${e.up===0?'display:none':''}">${e.up<0?'配重':'kg'}</span>
@@ -138,7 +138,7 @@ function copyOut(){if(!hist.length){toast('还没有存过的记录');return}
  function fb(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}}
 function toggleHist(){const el=document.getElementById('hist');if(el.style.display==='none'){el.innerHTML=hist.length?[...hist].reverse().map((h,i)=>`<div class="h">${line(h)} <a href="#" onclick="delH(${hist.length-1-i});return false" style="color:var(--sub);font-size:12px">删除</a></div>`).join(''):'<div class="h">还没有记录</div>';el.style.display='block'}else el.style.display='none'}
 function delH(i){if(!confirm('删除这一次的记录？'))return;hist.splice(i,1);L.set('gym_hist',hist);document.getElementById('hist').style.display='none';toggleHist();render()}
-function playV(el,id){const b=document.createElement('div');b.className='vbox';b.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&playsinline=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;el.replaceWith(b)}
+function playV(el,id){const b=document.createElement('div');b.className='vbox';b.innerHTML=`<video src="v/${id}.mp4" poster="v/${id}.jpg" autoplay muted loop controls playsinline preload="auto"></video>`;el.replaceWith(b)}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)}
 if(!draft||draft.s!==cur||!P.sessions[cur])initDraft();
 render();
